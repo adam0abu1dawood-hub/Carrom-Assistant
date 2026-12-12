@@ -1,99 +1,60 @@
 package com.carromassistant
 
-import android.app.Service
+import android.app.Activity
 import android.content.Intent
-import android.graphics.PixelFormat
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
-import android.os.Build
-import android.os.IBinder
-import android.view.Gravity
-import android.view.MotionEvent
-import android.view.View
-import android.view.WindowManager
+import android.net.Uri
+import android.os.Bundle
+import android.provider.Settings
+import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.TextView
+import android.view.Gravity
+import android.view.ViewGroup
 
-class OverlayService : Service() {
+class MainActivity : Activity() {
 
-    private lateinit var windowManager: WindowManager
-    private var overlayView: View? = null
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
 
-    override fun onCreate() {
-        super.onCreate()
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(30, 30, 30, 30)
+        }
 
-        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-
-        val button = TextView(this).apply {
+        val title = TextView(this).apply {
             text = "Carrom Assistant"
-            textSize = 16f
-            setTextColor(Color.BLACK)
-            setPadding(24, 16, 24, 16)
-            background = GradientDrawable().apply {
-                setColor(Color.GREEN)
-                cornerRadius = 30f
+            textSize = 26f
+            gravity = Gravity.CENTER
+        }
+
+        val startButton = Button(this).apply {
+            text = "تشغيل السهم العائم"
+            textSize = 18f
+            setOnClickListener {
+                if (Settings.canDrawOverlays(this@MainActivity)) {
+                    startService(
+                        Intent(this@MainActivity, OverlayService::class.java)
+                    )
+                } else {
+                    val intent = Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
+                    startActivity(intent)
+                }
             }
         }
 
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            else
-                WindowManager.LayoutParams.TYPE_PHONE,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            PixelFormat.TRANSLUCENT
+        layout.addView(title)
+        layout.addView(
+            startButton,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
         )
 
-        params.gravity = Gravity.TOP or Gravity.START
-        params.x = 50
-        params.y = 150
-
-        button.setOnTouchListener(object : View.OnTouchListener {
-            private var startX = 0
-            private var startY = 0
-            private var touchX = 0f
-            private var touchY = 0f
-
-            override fun onTouch(
-                view: View,
-                event: MotionEvent
-            ): Boolean {
-                when (event.action) {
-                    MotionEvent.ACTION_DOWN -> {
-                        startX = params.x
-                        startY = params.y
-                        touchX = event.rawX
-                        touchY = event.rawY
-                        return true
-                    }
-
-                    MotionEvent.ACTION_MOVE -> {
-                        params.x = startX + (event.rawX - touchX).toInt()
-                        params.y = startY + (event.rawY - touchY).toInt()
-                        windowManager.updateViewLayout(button, params)
-                        return true
-                    }
-                }
-                return false
-            }
-        })
-
-        overlayView = button
-        windowManager.addView(button, params)
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-
-        overlayView?.let {
-            windowManager.removeView(it)
-        }
-
-        overlayView = null
-    }
-
-    override fun onBind(intent: Intent?): IBinder? {
-        return null
+        setContentView(layout)
     }
 }
